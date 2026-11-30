@@ -168,20 +168,16 @@ class EditorBuildEventListener : GradleBuildService.EventListener {
   }
 
   /** Check if NDK is installed */
-  private fun isNdkInstalled(): Boolean {
-    val ndkBuildFile = File(Environment.ANDROID_HOME, "ndk/28.2.13676358/ndk-build")
-    return ndkBuildFile.exists()
-  }
+  private fun isNdkInstalled(): Boolean = Environment.isNdkInstalled()
 
   /** Show dialog when NDK is not installed but required */
   private fun showNdkNotInstalledDialog(context: Context, onDismiss: () -> Unit = {}) {
     MaterialAlertDialogBuilder(context)
         .setTitle("NDK Not Found")
         .setMessage(
-            "A compatible NDK (version 28.2.13676358) is not installed.\n\n" +
+            "No installed Android NDK was found under ${File(Environment.ANDROID_HOME, "ndk").absolutePath}.\n\n" +
                 "Native code features will be disabled for this project.\n\n" +
-                "To enable native development, please install NDK version 28.2.13676358 " +
-                "open a terminal then run: 'idesetup -y -c -wn'."
+                "To enable native development, install an NDK via IDE Configurations or open a terminal and run 'idesetup -y -c -wn'."
         )
         .setPositiveButton("OK") { dialog, _ ->
           dialog.dismiss()

@@ -180,19 +180,20 @@ public class ToolsManager {
   }
 
   private static void extractAapt2() {
-    if (!Environment.AAPT2.exists()) {
+    if (!Environment.AAPT2.exists() || Environment.AAPT2.length() == 0) {
       final var context = BaseApplication.getBaseInstance();
       final var nativeLibraryDir = context.getApplicationInfo().nativeLibraryDir;
       final var sourceAapt2 = new File(nativeLibraryDir, "libaapt2.so");
       if (sourceAapt2.exists() && sourceAapt2.isFile()) {
         FilesKt.copyTo(sourceAapt2, Environment.AAPT2, true, ConstantsKt.DEFAULT_BUFFER_SIZE);
       } else {
-        LOG.error("{} file does not exist! This can be problematic.", sourceAapt2);
+        LOG.error("{} does not exist; resource compilation will fail", sourceAapt2);
+        return;
       }
     }
 
     if (!Environment.AAPT2.canExecute() && !Environment.AAPT2.setExecutable(true)) {
-      LOG.error("Cannot set executable permissions to AAPT2 binary");
+      LOG.error("Cannot set executable permissions on AAPT2 binary: {}", Environment.AAPT2);
     }
   }
 
@@ -201,8 +202,12 @@ public class ToolsManager {
       FileUtils.delete(Environment.TOOLING_API_JAR);
     }
 
-    ResourceUtils.copyFileFromAssets(getCommonAsset("tooling-api-all.jar"),
+    ResourceUtils.copyFileFromAssets(
+        getCommonAsset("tooling-api-all.jar"),
         Environment.TOOLING_API_JAR.getAbsolutePath());
+    if (!Environment.TOOLING_API_JAR.exists() || Environment.TOOLING_API_JAR.length() == 0) {
+      LOG.error("Failed to extract tooling-api-all.jar to {}", Environment.TOOLING_API_JAR);
+    }
   }
 
   private static void writeInitScript() {

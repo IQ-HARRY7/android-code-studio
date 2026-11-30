@@ -326,6 +326,9 @@ class GradleBuildService :
 
   override fun onServerExited(exitCode: Int) {
     log.warn("Tooling API process terminated with exit code: {}", exitCode)
+    isToolingServerStarted = false
+    isBuildInProgress = false
+    server = null
     stopForeground(STOP_FOREGROUND_REMOVE)
   }
 
@@ -387,6 +390,10 @@ class GradleBuildService :
     }
 
     // Override AAPT2 binary
+    if (!Environment.AAPT2.exists() || !Environment.AAPT2.canExecute()) {
+      log.warn("AAPT2 binary unavailable at {}", Environment.AAPT2.absolutePath)
+      logOutput("Warning: AAPT2 binary missing or not executable at ${Environment.AAPT2.absolutePath}")
+    }
     extraArgs.add("-Pandroid.aapt2FromMavenOverride=" + Environment.AAPT2.absolutePath)
     extraArgs.add("-P${PROPERTY_LOGSENDER_ENABLED}=${DevOpsPreferences.logsenderEnabled}")
 
@@ -499,7 +506,10 @@ class GradleBuildService :
 
   private fun <T> performBuildTasks(future: CompletableFuture<T>): CompletableFuture<T> {
     return CompletableFuture.runAsync(this::onPrepareBuildRequest)
-        .handleAsync { _, _ ->
+        .handleAsync { _, prepError ->
+          if (prepError != null) {
+            throw CompletionException(prepError)
+          }
           try {
             return@handleAsync future.get()
           } catch (e: Throwable) {

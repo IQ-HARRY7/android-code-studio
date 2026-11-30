@@ -1161,34 +1161,6 @@ override fun onApplySystemBarInsets(insets: Insets) {
     return filesTreeFragment
   }
 
-  private fun hasNativeFiles(projectRoot: File): Boolean {
-    val androidMkFile = File(projectRoot, "src/main/jni/Android.mk")
-    val cmakeListsFile = File(projectRoot, "src/main/jni/CMakeLists.txt")
-    return androidMkFile.exists() || cmakeListsFile.exists()
-  }
-
-  private fun isNdkInstalled(): Boolean {
-    val ndkBuildFile = File(Environment.ANDROID_HOME, "ndk/28.2.13676358/ndk-build")
-    return ndkBuildFile.exists()
-  }
-
-  private fun showNdkNotInstalledDialog(context: Context, onDismiss: () -> Unit = {}) {
-    MaterialAlertDialogBuilder(context)
-        .setTitle("NDK Not Found")
-        .setMessage(
-            "A compatible NDK (version 28.2.13676358) is not installed.\n\n" +
-                "Native code features will be disabled for this project.\n\n" +
-                "To enable native development, please install NDK version 28.2.13676358 " +
-                "open a terminal then run: 'idesetup -y -c -wn'."
-        )
-        .setPositiveButton("OK") { dialog, _ ->
-          dialog.dismiss()
-          onDismiss()
-        }
-        .setCancelable(false)
-        .show()
-  }
-
   fun doSetStatus(text: CharSequence, @GravityInt gravity: Int) {
     editorViewModel.statusText = text
     editorViewModel.statusGravity = gravity

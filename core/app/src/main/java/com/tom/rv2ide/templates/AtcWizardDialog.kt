@@ -290,10 +290,7 @@ class AtcWizardDialog : BottomSheetDialogFragment() {
       return
     }
 
-    if (
-        Options.OPT_IS_NATIVE_GAME_ACTIVITY == true &&
-            WizardPreferences.getLastSaveLocation(ctx) != Environment.AT_ACSHOME_PROJECTS.toString()
-    ) {
+    if (Options.OPT_IS_NATIVE_GAME_ACTIVITY == true && !isInsidePrivateHome(savePath)) {
       requireAcsHomeProjectsDir()
       return
     }
@@ -306,11 +303,39 @@ class AtcWizardDialog : BottomSheetDialogFragment() {
         lang = LanguageType.KOTLIN
       }
 
+      val wrappedListener = object : AtcInterface.TemplateCreationListener {
+        override fun onTemplateSelected(templateName: String) {
+          listener?.onTemplateSelected(templateName)
+        }
+
+        override fun onCreationCancelled() {
+          listener?.onCreationCancelled()
+        }
+
+        override fun onTemplateCreated(success: Boolean, message: String) {
+          if (success) {
+            Environment.trySymlinkToLegacyProjects(projectDir)
+          }
+          listener?.onTemplateCreated(success, message)
+        }
+
+        override fun onTemplateCreated(
+            success: Boolean,
+            message: String,
+            createdDir: File?,
+        ) {
+          if (success) {
+            Environment.trySymlinkToLegacyProjects(createdDir ?: projectDir)
+          }
+          listener?.onTemplateCreated(success, message, createdDir)
+        }
+      }
+
       CoroutineScope(Dispatchers.Main).launch {
         try {
           t.create(
               ctx,
-              listener,
+              wrappedListener,
               TemplateOptions(proj, pkg, lang, sdkApi, Options.OPT_USE_GRADLE_KTS, File(savePath)),
           )
         } catch (e: Exception) {
@@ -322,17 +347,24 @@ class AtcWizardDialog : BottomSheetDialogFragment() {
     dismiss()
   }
 
+  private fun isInsidePrivateHome(path: String): Boolean {
+    return runCatching {
+      val homeCanonical = Environment.HOME.canonicalPath
+      val targetCanonical = File(path).canonicalPath
+      targetCanonical == homeCanonical ||
+          targetCanonical.startsWith("$homeCanonical${File.separator}")
+    }.getOrDefault(false)
+  }
+
   private fun requireAcsHomeProjectsDir() {
     showAlert(
         "Invalid Save Location",
-        "Game projects must be saved in the Android Code Studio home directory to work correctly.",
+        "Native Game projects must be saved inside private app storage (${Environment.HOME.absolutePath}) so binaries can execute.",
         "Automatically switch",
     ) {
-      binding.saveLocationInput.setText(Environment.AT_ACSHOME_PROJECTS.toString())
-      WizardPreferences.setLastSaveLocation(
-          requireContext(),
-          Environment.AT_ACSHOME_PROJECTS.toString(),
-      )
+      val defaultDir = Environment.PROJECTS_DIR.absolutePath
+      binding.saveLocationInput.setText(defaultDir)
+      WizardPreferences.setLastSaveLocation(requireContext(), defaultDir)
     }
   }
 
