@@ -20,6 +20,7 @@
 import com.tom.rv2ide.build.config.BuildConfig
 import com.tom.rv2ide.desugaring.utils.JavaIOReplacements.applyJavaIOReplacements
 import com.tom.rv2ide.plugins.AndroidIDEAssetsPlugin
+import java.security.KeyStore
 import java.util.Properties
 
 plugins {
@@ -101,11 +102,7 @@ android {
           !signingKeyPassword.isNullOrBlank()
       ) {
         try {
-          val ks =
-              java.security.KeyStore.getInstance(
-                  customKeyStoreFile,
-                  signingStorePassword.toCharArray(),
-              )
+          val ks = KeyStore.getInstance(customKeyStoreFile, signingStorePassword.toCharArray())
           val key = ks.getKey(customKeyAlias, signingKeyPassword.toCharArray())
           if (key == null) {
             logger.warn(
