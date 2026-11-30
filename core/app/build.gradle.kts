@@ -74,19 +74,41 @@ android {
   experimentalProperties["android.experimental.enableGlobalSynthetics"] = true
   
 
+  val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+      file.inputStream().use { load(it) }
+    }
+  }
+  val signingStorePassword =
+      System.getProperty("SIGNING_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+          ?: System.getenv("SIGNING_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+          ?: localProps.getProperty("signing.storePassword")?.takeIf { it.isNotBlank() }
+  val signingKeyPassword =
+      System.getProperty("SIGNING_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+          ?: System.getenv("SIGNING_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+          ?: localProps.getProperty("signing.keyPassword")?.takeIf { it.isNotBlank() }
+  val customKeyStoreFile =
+      localProps.getProperty("signing.storeFile")
+          ?.takeIf { it.isNotBlank() }
+          ?.let { rootProject.file(it) }
+          ?: rootProject.file("signing/signing-key.jks")
+  val customKeyAlias =
+      localProps.getProperty("signing.keyAlias")?.takeIf { it.isNotBlank() } ?: "androidcs"
+  val hasCustomSigning =
+      customKeyStoreFile.exists() &&
+          !signingStorePassword.isNullOrBlank() &&
+          !signingKeyPassword.isNullOrBlank()
+
   signingConfigs {
+    if (hasCustomSigning) {
       create("custom") {
-          val keyStorePath = "${rootProject.projectDir}/signing/signing-key.jks"
-          val keyStoreFile = file(keyStorePath)
-          
-          val signing_storePassword = System.getProperty("SIGNING_STORE_PASSWORD") ?: ""
-          val signing_keyPassword = System.getProperty("SIGNING_KEY_PASSWORD") ?: ""
-                    
-          storeFile = keyStoreFile
-          storePassword = signing_storePassword
-          keyAlias = "androidcs"
-          keyPassword = signing_keyPassword
+        storeFile = customKeyStoreFile
+        storePassword = signingStorePassword
+        keyAlias = customKeyAlias
+        keyPassword = signingKeyPassword
       }
+    }
   }
 
   androidResources { generateLocaleConfig = true }
@@ -96,14 +118,18 @@ android {
     dataBinding = true
   }
 
+  val resolvedSigning =
+      if (hasCustomSigning) signingConfigs.getByName("custom")
+      else signingConfigs.getByName("debug")
+
   buildTypes {
     debug {
-      signingConfig = signingConfigs.getByName("custom")
+      signingConfig = resolvedSigning
     }
 
     release {
       isShrinkResources = false
-      signingConfig = signingConfigs.getByName("custom")
+      signingConfig = resolvedSigning
     }
   }
   
