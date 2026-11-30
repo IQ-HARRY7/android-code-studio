@@ -53,7 +53,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.core.view.updatePaddingRelative
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.blankj.utilcode.constant.MemoryConstants
 import com.blankj.utilcode.util.ConvertUtils.byte2MemorySize
 import com.blankj.utilcode.util.FileUtils
@@ -126,7 +128,10 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -741,27 +746,44 @@ override fun onApplySystemBarInsets(insets: Insets) {
     }
 
     if (BuildPreferences.isKtIndexingNotificationEnabled) {
-      // Use IndexingBanner to show progress
       val indexingBanner = IndexingBanner(this)
-      
+      var dismissedForSession = false
+      indexingBanner.setOnDismissListener { dismissedForSession = true }
+
       lifecycleScope.launch {
-        LogStream.outputFlow.collect { logMessage ->
-          if (Index.isIndexing() && !Initialization.isProjectInitializing.value) {
-            indexingBanner.updateMessage(logMessage)
-          }
-        }
-      }
-      
-      lifecycleScope.launch {
-        combine(
-          Initialization.isProjectInitializing,
-          Index.isProjectIndexing
-        ) { isInitializing, isIndexing ->
-          !isInitializing && isIndexing
-        }.collect { shouldShowIndexing ->
-          if (shouldShowIndexing) {
-            indexingBanner.show()
-          } else {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+          try {
+            coroutineScope {
+              launch {
+                LogStream.outputFlow.collect { logMessage ->
+                  if (Index.isIndexing() && !Initialization.isProjectInitializing.value) {
+                    indexingBanner.updateMessage(logMessage)
+                  }
+                }
+              }
+
+              // Debounce state transitions so rapid per-file/module LSP updates don't strobe the banner
+              combine(
+                      Initialization.isProjectInitializing,
+                      Index.isProjectIndexing,
+                  ) { isInitializing, isIndexing ->
+                    !isInitializing && isIndexing
+                  }
+                  .distinctUntilChanged()
+                  .collectLatest { shouldShowIndexing ->
+                    if (shouldShowIndexing) {
+                      delay(350)
+                      if (!dismissedForSession) {
+                        indexingBanner.show()
+                      }
+                    } else {
+                      delay(1200)
+                      dismissedForSession = false
+                      indexingBanner.hide()
+                    }
+                  }
+            }
+          } finally {
             indexingBanner.hide()
           }
         }
