@@ -186,7 +186,7 @@ object Main {
 
   private fun buildDaemonEnvironment(): MutableMap<String, String> {
     // Preserve Termux/IDE env (ANDROID_HOME, GRADLE_USER_HOME, HOME, TMPDIR, PATH, JAVA_HOME)
-    val env: MutableMap<String, String> = HashMap(System.getenv())
+    val env: MutableMap<String, String> = HashMap<String, String>(System.getenv())
 
     val home = env["HOME"]?.takeIf { it.isNotBlank() }
     if (home != null && env["GRADLE_USER_HOME"].isNullOrBlank()) {

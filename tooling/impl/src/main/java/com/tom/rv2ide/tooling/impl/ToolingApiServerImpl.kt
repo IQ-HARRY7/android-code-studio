@@ -51,6 +51,7 @@ import com.tom.rv2ide.tooling.impl.sync.RootModelBuilder
 import com.tom.rv2ide.tooling.impl.sync.RootProjectModelBuilderParams
 import com.tom.rv2ide.utils.StopWatch
 import java.io.File
+import java.util.Properties
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import java.util.concurrent.locks.ReentrantLock
@@ -226,7 +227,7 @@ internal class ToolingApiServerImpl(private val project: ProjectImpl) : ITooling
   private fun ensureProjectGradleProperties(projectDir: File) {
     try {
       val propsFile = File(projectDir, "gradle.properties")
-      val props = java.util.Properties()
+      val props = Properties()
       if (propsFile.exists()) propsFile.inputStream().use { props.load(it) }
 
       val jvmArgsKey = "org.gradle.jvmargs"
