@@ -96,9 +96,34 @@ android {
   val customKeyAlias =
       localProps.getProperty("signing.keyAlias")?.takeIf { it.isNotBlank() } ?: "androidcs"
   val hasCustomSigning =
-      customKeyStoreFile.exists() &&
+      if (customKeyStoreFile.exists() &&
           !signingStorePassword.isNullOrBlank() &&
           !signingKeyPassword.isNullOrBlank()
+      ) {
+        try {
+          val ks =
+              java.security.KeyStore.getInstance(
+                  customKeyStoreFile,
+                  signingStorePassword.toCharArray(),
+              )
+          val key = ks.getKey(customKeyAlias, signingKeyPassword.toCharArray())
+          if (key == null) {
+            logger.warn(
+                "Key alias '$customKeyAlias' not found in ${customKeyStoreFile.name}; falling back to debug signing."
+            )
+            false
+          } else {
+            true
+          }
+        } catch (e: Exception) {
+          logger.warn(
+              "Custom keystore ${customKeyStoreFile.name} rejected configured password (${e.message}); falling back to debug signing."
+          )
+          false
+        }
+      } else {
+        false
+      }
 
   signingConfigs {
     if (hasCustomSigning) {
