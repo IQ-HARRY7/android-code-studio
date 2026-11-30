@@ -133,10 +133,12 @@ class EditorBuildEventListener : GradleBuildService.EventListener {
   override fun onOutput(line: String?) {
     checkActivity("onOutput") ?: return
 
-    line?.let { activity.appendBuildOutput(it) }
-    // TODO This can be handled better when ProgressEvents are received from Tooling API server
-    if (line!!.contains("BUILD SUCCESSFUL") || line.contains("BUILD FAILED")) {
-      activity.setStatus(line)
+    line?.let {
+      activity.appendBuildOutput(it)
+      // TODO This can be handled better when ProgressEvents are received from Tooling API server
+      if (it.contains("BUILD SUCCESSFUL") || it.contains("BUILD FAILED")) {
+        activity.setStatus(it)
+      }
     }
   }
 

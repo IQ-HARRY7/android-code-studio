@@ -48,6 +48,22 @@ public class ToolsManager {
   private static final Logger LOG = LoggerFactory.getLogger(ToolsManager.class);
 
   public static String COMMON_ASSET_DATA_DIR = "data/common";
+  private static volatile CompletableFuture<Void> initFuture;
+
+  public static void awaitInitialized() {
+    final var future = initFuture;
+    if (future == null) {
+      return;
+    }
+    try {
+      future.get();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      LOG.warn("Interrupted while waiting for tools extraction", e);
+    } catch (Throwable err) {
+      LOG.warn("Tools extraction completed with error", err);
+    }
+  }
 
   public static void init(@NonNull BaseApplication app, Runnable onFinish) {
 
@@ -56,27 +72,31 @@ public class ToolsManager {
       return;
     }
 
-    CompletableFuture.runAsync(() -> {
-      // Load installed JDK distributions
-      IJdkDistributionProvider.getInstance().loadDistributions();
+    initFuture =
+        CompletableFuture.runAsync(
+                () -> {
+                  // Load installed JDK distributions
+                  IJdkDistributionProvider.getInstance().loadDistributions();
 
-      writeNoMediaFile();
-      extractAapt2();
-      extractToolingApi();
-      extractAndroidJar();
-      extractColorScheme(app);
-      writeInitScript();
+                  writeNoMediaFile();
+                  extractAapt2();
+                  extractToolingApi();
+                  extractAndroidJar();
+                  extractColorScheme(app);
+                  writeInitScript();
 
-      deleteIdeenv();
-    }).whenComplete((__, error) -> {
-      if (error != null) {
-        LOG.error("Error extracting tools", error);
-      }
+                  deleteIdeenv();
+                })
+            .whenComplete(
+                (__, error) -> {
+                  if (error != null) {
+                    LOG.error("Error extracting tools", error);
+                  }
 
-      if (onFinish != null) {
-        onFinish.run();
-      }
-    });
+                  if (onFinish != null) {
+                    onFinish.run();
+                  }
+                });
   }
 
   private static void extractColorScheme(final BaseApplication app) {
@@ -198,13 +218,28 @@ public class ToolsManager {
   }
 
   private static void extractToolingApi() {
-    if (Environment.TOOLING_API_JAR.exists()) {
-      FileUtils.delete(Environment.TOOLING_API_JAR);
+    final var tempJar =
+        new File(
+            Environment.TOOLING_API_JAR.getParentFile(),
+            Environment.TOOLING_API_JAR.getName() + ".tmp");
+    if (tempJar.exists()) {
+      FileUtils.delete(tempJar);
     }
 
-    ResourceUtils.copyFileFromAssets(
-        getCommonAsset("tooling-api-all.jar"),
-        Environment.TOOLING_API_JAR.getAbsolutePath());
+    if (ResourceUtils.copyFileFromAssets(
+        getCommonAsset("tooling-api-all.jar"), tempJar.getAbsolutePath())
+        && tempJar.exists()
+        && tempJar.length() > 0) {
+      if (Environment.TOOLING_API_JAR.exists()) {
+        FileUtils.delete(Environment.TOOLING_API_JAR);
+      }
+      if (!tempJar.renameTo(Environment.TOOLING_API_JAR)) {
+        FilesKt.copyTo(tempJar, Environment.TOOLING_API_JAR, true, ConstantsKt.DEFAULT_BUFFER_SIZE);
+        FileUtils.delete(tempJar);
+      }
+    } else {
+      FileUtils.delete(tempJar);
+    }
     if (!Environment.TOOLING_API_JAR.exists() || Environment.TOOLING_API_JAR.length() == 0) {
       LOG.error("Failed to extract tooling-api-all.jar to {}", Environment.TOOLING_API_JAR);
     }

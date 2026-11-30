@@ -119,6 +119,9 @@ class GradleBuildService :
       val gradlew = File(projectRoot, "gradlew")
       val gradleWrapperJar = File(projectRoot, "gradle/wrapper/gradle-wrapper.jar")
       val gradleWrapperProps = File(projectRoot, "gradle/wrapper/gradle-wrapper.properties")
+      if (gradlew.exists() && !gradlew.canExecute()) {
+        gradlew.setExecutable(true, false)
+      }
       return gradlew.exists() && gradleWrapperJar.exists() && gradleWrapperProps.exists()
     }
 
@@ -459,6 +462,10 @@ class GradleBuildService :
       val projectDir = ProjectManagerImpl.getInstance().projectDir
       val files = ZipUtils.unzipFile(extracted, projectDir)
       if (files != null && files.isNotEmpty()) {
+        val gradlew = File(projectDir, "gradlew")
+        if (gradlew.exists()) {
+          gradlew.setExecutable(true, false)
+        }
         return GradleWrapperCheckResult(true)
       }
     } catch (e: IOException) {
@@ -538,6 +545,7 @@ class GradleBuildService :
 
   private fun ensureTmpdir() {
     Environment.mkdirIfNotExits(Environment.TMP_DIR)
+    Environment.mkdirIfNotExits(Environment.GRADLE_USER_HOME)
   }
 
   private fun logBuildInProgress() {

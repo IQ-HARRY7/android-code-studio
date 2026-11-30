@@ -20,6 +20,7 @@ package com.tom.rv2ide.services.builder
 import android.util.Log
 import ch.qos.logback.core.CoreConstants
 import com.termux.shared.reflection.ReflectionUtils
+import com.tom.rv2ide.managers.ToolsManager
 import com.tom.rv2ide.shell.executeProcessAsync
 import com.tom.rv2ide.tasks.cancelIfActive
 import com.tom.rv2ide.tasks.ifCancelledOrInterrupted
@@ -76,6 +77,7 @@ internal class ToolingServerRunner(
             var process: Process? = null
             var notifiedExit = false
             try {
+              ToolsManager.awaitInitialized()
               if (!Environment.JAVA.exists() || !Environment.JAVA.canExecute()) {
                 throw IllegalStateException(
                     "Java executable missing or not executable: ${Environment.JAVA.absolutePath}"

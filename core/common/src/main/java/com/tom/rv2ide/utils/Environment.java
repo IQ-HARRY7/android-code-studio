@@ -241,6 +241,24 @@ public final class Environment {
         return versions.isEmpty() ? null : versions.get(0);
     }
 
+    @NonNull
+    public static String expandHomePath(@Nullable String path) {
+        if (path == null) {
+            return "";
+        }
+        String trimmed = path.trim();
+        if (HOME == null) {
+            return trimmed;
+        }
+        if ("~".equals(trimmed)) {
+            return HOME.getAbsolutePath();
+        }
+        if (trimmed.startsWith("~/")) {
+            return new File(HOME, trimmed.substring(2)).getAbsolutePath();
+        }
+        return trimmed;
+    }
+
     private static boolean isValidNdkDir(@NonNull File ndkDir) {
         return new File(ndkDir, "ndk-build").exists()
                 || new File(ndkDir, "source.properties").exists()

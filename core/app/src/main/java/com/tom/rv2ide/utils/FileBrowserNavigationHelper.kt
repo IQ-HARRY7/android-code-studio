@@ -63,9 +63,9 @@ object FileBrowserNavigationHelper {
   }
 
   fun normalizePath(path: String): String {
-    val trimmed = path.trim()
-    if (trimmed.isEmpty()) return "/"
-    return if (trimmed.length > 1) trimmed.trimEnd('/') else trimmed
+    val expanded = Environment.expandHomePath(path)
+    if (expanded.isEmpty()) return "/"
+    return if (expanded.length > 1) expanded.trimEnd('/') else expanded
   }
 
   fun readDirectory(path: String): DirectoryListing {

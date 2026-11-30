@@ -277,9 +277,10 @@ class AtcWizardDialog : BottomSheetDialogFragment() {
     val selectedIdx = minSdkDisplay.indexOf(binding.minSdkInput.text?.toString()).coerceAtLeast(0)
     val sdkApi = Options.OPT_MIN_SDK ?: 21
     
-    val savePath =
+    val rawSavePath =
         binding.saveLocationInput.text?.toString()?.trim().takeUnless { it.isNullOrBlank() }
             ?: Environment.PROJECTS_DIR.absolutePath
+    val savePath = Environment.expandHomePath(rawSavePath)
     val projectDir = File(savePath, proj)
 
     if (projectDir.exists()) {
@@ -370,7 +371,8 @@ class AtcWizardDialog : BottomSheetDialogFragment() {
 
   private fun validateProjectName() {
     val projectName = binding.projectNameInput.text?.toString()?.trim().orEmpty()
-    val saveLocation = binding.saveLocationInput.text?.toString()?.trim().orEmpty()
+    val saveLocation =
+        Environment.expandHomePath(binding.saveLocationInput.text?.toString()?.trim().orEmpty())
 
     if (projectName.isEmpty()) {
       binding.projectNameLayout.error = null
